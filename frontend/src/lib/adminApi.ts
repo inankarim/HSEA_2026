@@ -210,12 +210,20 @@ export const adminSubmissions = {
   downloadUrl: (applicationId: string) =>
     `${BASE_URL}/api/admin/submissions/${applicationId}/download`,
 };
+export interface CategoryStat {
+  category: string;
+  total: number;
+  inProgress: number;
+  submitted: number;
+}
+
 export interface AdminKpis {
   totalApplicants: number;
   totalSubmitted: number;
   totalUsers: number;
   totalViews: number | null;
   totalVisitors: number | null;
+  categoryStats: CategoryStat[];
 }
 
 export const adminKpis = {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { adminKpis, type AdminKpis as AdminKpisType, AdminApiError } from "../../lib/adminApi";
+import { adminKpis, type AdminKpis as AdminKpisType, type CategoryStat, AdminApiError } from "../../lib/adminApi";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 
 function formatNumber(value: number | null): string {
@@ -15,6 +15,53 @@ function KpiCard({ label, value, loading }: { label: string; value: string; load
       <p className="mt-2 text-4xl font-bold text-navy-deep">
         {loading ? <span className="text-gray-300">…</span> : value}
       </p>
+    </div>
+  );
+}
+
+/** Short label shown above each category card */
+const CAT_SHORT: Record<string, string> = {
+  "High Performance Concrete Structure": "High Performance",
+  "Advanced Construction Technology & Circularity": "Advanced Construction",
+  "Visionary Design": "Visionary Design",
+};
+
+function CategoryStatCard({ stat, loading }: { stat: CategoryStat; loading: boolean }) {
+  const shortName = CAT_SHORT[stat.category] ?? stat.category;
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-5 flex flex-col gap-4">
+      <p className="text-xs font-bold uppercase tracking-wide text-navy-deep/60 leading-tight">
+        {shortName}
+      </p>
+      <div className="grid grid-cols-3 gap-3">
+        {/* Total */}
+        <div className="flex flex-col items-center rounded-lg bg-gray-50 py-3 px-2">
+          <span className="text-2xl font-bold text-navy-deep">
+            {loading ? <span className="text-gray-300">…</span> : stat.total}
+          </span>
+          <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-navy-deep/40">
+            Total
+          </span>
+        </div>
+        {/* In Progress */}
+        <div className="flex flex-col items-center rounded-lg bg-amber-50 py-3 px-2">
+          <span className="text-2xl font-bold text-amber-600">
+            {loading ? <span className="text-amber-200">…</span> : stat.inProgress}
+          </span>
+          <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-amber-500/70">
+            Ongoing
+          </span>
+        </div>
+        {/* Submitted */}
+        <div className="flex flex-col items-center rounded-lg bg-emerald-50 py-3 px-2">
+          <span className="text-2xl font-bold text-emerald-600">
+            {loading ? <span className="text-emerald-200">…</span> : stat.submitted}
+          </span>
+          <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-500/70">
+            Submitted
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -120,6 +167,26 @@ export default function AdminMain() {
           <KpiCard label="Total Users" value={formatNumber(kpis?.totalUsers ?? 0)} loading={loading} />
           <KpiCard label="Total Views (GA4)" value={formatNumber(kpis?.totalViews ?? null)} loading={loading} />
           <KpiCard label="Total Visitors (GA4)" value={formatNumber(kpis?.totalVisitors ?? null)} loading={loading} />
+        </div>
+
+        {/* Category-wise submission breakdown */}
+        <div className="mt-10">
+          <p className="mb-3 text-xs font-bold uppercase tracking-wide text-navy-deep/50">
+            Submissions by Category
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {loading
+              ? [
+                  { category: "High Performance Concrete Structure", total: 0, inProgress: 0, submitted: 0 },
+                  { category: "Advanced Construction Technology & Circularity", total: 0, inProgress: 0, submitted: 0 },
+                  { category: "Visionary Design", total: 0, inProgress: 0, submitted: 0 },
+                ].map((s) => (
+                  <CategoryStatCard key={s.category} stat={s} loading={true} />
+                ))
+              : (kpis?.categoryStats ?? []).map((s) => (
+                  <CategoryStatCard key={s.category} stat={s} loading={false} />
+                ))}
+          </div>
         </div>
 
        <div className="mt-10">

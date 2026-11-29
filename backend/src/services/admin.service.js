@@ -420,8 +420,31 @@ export async function updateSubmissionStatus(
   return result.rows[0];
 }
 
+const TRACKED_CATEGORIES = [
+  "High Performance Concrete Structure",
+  "Advanced Construction Technology & Circularity",
+  "Visionary Design",
+];
+
 export async function getKpis() {
-  const [applicantsResult, submittedResult, usersResult, analytics] =
+  const categoryQueries = TRACKED_CATEGORIES.map((cat) =>
+    Promise.all([
+      pool.query(
+        "SELECT COUNT(*)::int AS count FROM submissions WHERE project_category = $1",
+        [cat],
+      ),
+      pool.query(
+        "SELECT COUNT(*)::int AS count FROM submissions WHERE project_category = $1 AND status = 'DRAFT'",
+        [cat],
+      ),
+      pool.query(
+        "SELECT COUNT(*)::int AS count FROM submissions WHERE project_category = $1 AND status != 'DRAFT'",
+        [cat],
+      ),
+    ]),
+  );
+
+  const [applicantsResult, submittedResult, usersResult, analytics, ...catResults] =
     await Promise.all([
       pool.query("SELECT COUNT(*)::int AS count FROM submissions"),
       pool.query(
@@ -429,7 +452,18 @@ export async function getKpis() {
       ),
       pool.query("SELECT COUNT(*)::int AS count FROM users"),
       getAnalyticsSummary(),
+      ...categoryQueries,
     ]);
+
+  const categoryStats = TRACKED_CATEGORIES.map((cat, i) => {
+    const [total, inProgress, submitted] = catResults[i];
+    return {
+      category: cat,
+      total: total.rows[0].count,
+      inProgress: inProgress.rows[0].count,
+      submitted: submitted.rows[0].count,
+    };
+  });
 
   return {
     totalApplicants: applicantsResult.rows[0].count,
@@ -437,6 +471,7 @@ export async function getKpis() {
     totalUsers: usersResult.rows[0].count,
     totalViews: analytics.totalViews,
     totalVisitors: analytics.totalVisitors,
+    categoryStats,
   };
 }
 
