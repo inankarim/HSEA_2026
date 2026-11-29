@@ -53,15 +53,15 @@ export function hostValidation(req, res, next) {
     return fail(res, "Missing Host header.", 400);
   }
 
-  // If X-Forwarded-Host is present, validate it against ALLOWED_HOSTS.
-  // In a reverse-proxy setup the internal Host header seen by Node may be
-  // "localhost:4000" while X-Forwarded-Host carries the public domain —
-  // so we validate each independently against the whitelist rather than
-  // comparing them to each other (which would always mismatch behind a proxy).
+  // --- Reverse-proxy path ---
+  // When nginx sits in front of Node it sets X-Forwarded-Host to the original
+  // public domain (e.g. structuralexcellenceawardbd.com) and the internal
+  // Host header becomes the upstream address (e.g. localhost:4000).
+  // In that case validate X-Forwarded-Host against the whitelist and use it
+  // as the canonical hostname — the internal Host is irrelevant and must NOT
+  // be used for security decisions.
   const xfh = req.headers["x-forwarded-host"];
   if (xfh) {
-    // X-Forwarded-Host may be a comma-separated list; first value is the
-    // original client-facing host (the one we care about).
     const firstXfh = xfh.split(",")[0].trim();
     const xfhHostname = extractHostname(firstXfh);
     if (!xfhHostname || !env.ALLOWED_HOSTS.includes(xfhHostname)) {
@@ -71,12 +71,13 @@ export function hostValidation(req, res, next) {
         400,
       );
     }
+    // X-Forwarded-Host is valid — expose it and skip the internal Host check.
+    req.validatedHostname = xfhHostname;
+    return next();
   }
 
-  // Validate the Host header itself. Behind a reverse proxy this will
-  // typically be the public domain (if nginx does `proxy_set_header Host $host`)
-  // or localhost:PORT (if the proxy doesn't forward it). In the latter case
-  // add "localhost" to ALLOWED_HOSTS in your dev .env.
+  // --- Direct connection path (no proxy) ---
+  // No X-Forwarded-Host present: validate the Host header itself.
   const hostname = extractHostname(rawHost);
   if (!hostname) {
     return fail(res, "Request rejected: malformed Host header.", 400);
@@ -86,10 +87,6 @@ export function hostValidation(req, res, next) {
     return fail(res, "Request rejected: unrecognized Host header.", 400);
   }
 
-  // Expose a sanitised, server-side-verified hostname on the request so
-  // any future code that needs the hostname (e.g. canonical URL building)
-  // uses this vetted value instead of re-reading req.headers.host.
   req.validatedHostname = hostname;
-
   next();
 }
