@@ -53,25 +53,30 @@ export function hostValidation(req, res, next) {
     return fail(res, "Missing Host header.", 400);
   }
 
-  // Reject X-Forwarded-Host if it doesn't match the validated Host so an
-  // attacker cannot smuggle an evil host through a header the app (or any
-  // library it calls) might prefer over the real Host.
+  // If X-Forwarded-Host is present, validate it against ALLOWED_HOSTS.
+  // In a reverse-proxy setup the internal Host header seen by Node may be
+  // "localhost:4000" while X-Forwarded-Host carries the public domain —
+  // so we validate each independently against the whitelist rather than
+  // comparing them to each other (which would always mismatch behind a proxy).
   const xfh = req.headers["x-forwarded-host"];
   if (xfh) {
-    // X-Forwarded-Host may be a comma-separated list (multiple proxies);
-    // only the first value (closest proxy) is relevant.
+    // X-Forwarded-Host may be a comma-separated list; first value is the
+    // original client-facing host (the one we care about).
     const firstXfh = xfh.split(",")[0].trim();
     const xfhHostname = extractHostname(firstXfh);
-    const hostHostname = extractHostname(rawHost);
-    if (xfhHostname !== hostHostname) {
+    if (!xfhHostname || !env.ALLOWED_HOSTS.includes(xfhHostname)) {
       return fail(
         res,
-        "Request rejected: X-Forwarded-Host mismatch.",
+        "Request rejected: unrecognized X-Forwarded-Host header.",
         400,
       );
     }
   }
 
+  // Validate the Host header itself. Behind a reverse proxy this will
+  // typically be the public domain (if nginx does `proxy_set_header Host $host`)
+  // or localhost:PORT (if the proxy doesn't forward it). In the latter case
+  // add "localhost" to ALLOWED_HOSTS in your dev .env.
   const hostname = extractHostname(rawHost);
   if (!hostname) {
     return fail(res, "Request rejected: malformed Host header.", 400);
