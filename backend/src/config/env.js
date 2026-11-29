@@ -98,6 +98,17 @@ export const env = {
   CORS_ORIGIN: corsOrigins,
   ALLOWED_HOSTS,
 
+  // Canonical public origin used to build absolute URLs in emails, redirects,
+  // and any server-side generated links — NEVER use req.headers.host for this.
+  // Must be a full origin with scheme and no trailing slash, e.g.:
+  //   https://structuralexcellenceawardbd.com
+  // Falls back to the first CORS_ORIGIN entry (suitable for single-domain
+  // deployments) when CANONICAL_ORIGIN is not set explicitly.
+  CANONICAL_ORIGIN: optional(
+    "CANONICAL_ORIGIN",
+    corsOrigins.length > 0 ? corsOrigins[0] : null,
+  ),
+
   REDIS_URL: optional("REDIS_URL", null),
 
   LOG_LEVEL: optional("LOG_LEVEL", isProduction ? "info" : "debug"),
