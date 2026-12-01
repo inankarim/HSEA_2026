@@ -14,7 +14,7 @@ const CYCLE_MS = 4500;
 
 // Set your actual submission deadline here — the countdown message and the
 // deadline label both derive from this, so it's the only line to edit.
-const SUBMISSION_DEADLINE = new Date("2026-12-02T23:59:59");
+const SUBMISSION_DEADLINE = new Date("2026-12-02T23:59:59+06:00");
 
 const DEADLINE_LABEL = SUBMISSION_DEADLINE.toLocaleDateString("en-US", {
   month: "long",

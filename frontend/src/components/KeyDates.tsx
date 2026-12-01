@@ -6,7 +6,8 @@ import bgImage from "../assets/bg2.webp";
 
 // Single source of truth: the countdown and both date labels derive from this.
 // The +06:00 offset pins it to BD time regardless of the visitor's timezone.
-const DEADLINE_DATE = new Date("2026-12-2T23:59:00+06:00");
+// NOTE: ISO format requires zero-padded month/day ("2026-12-02", not "2026-12-2").
+const DEADLINE_DATE = new Date("2026-12-02T23:59:00+06:00");
 const DEADLINE = DEADLINE_DATE.getTime();
 
 const DEADLINE_LABEL = DEADLINE_DATE.toLocaleDateString("en-GB", {
@@ -14,13 +15,13 @@ const DEADLINE_LABEL = DEADLINE_DATE.toLocaleDateString("en-GB", {
   month: "long",
   year: "numeric",
   timeZone: "Asia/Dhaka",
-}); // "30 November 2026"
+}); // "2 December 2026"
 
 const DEADLINE_SHORT = DEADLINE_DATE.toLocaleDateString("en-GB", {
   day: "numeric",
   month: "long",
   timeZone: "Asia/Dhaka",
-}); // "30 November"
+}); // "2 December"
 
 function getTimeLeft() {
   const diff = Math.max(0, DEADLINE - Date.now());
@@ -71,7 +72,7 @@ export default function KeyDates() {
             Submission Open
           </p>
           <h3 className="mt-2 text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
-           Extended Deadline
+            Extended Deadline
           </h3>
           <div className="mt-4 inline-block rounded-lg bg-white px-6 sm:px-8 py-3 sm:py-4">
             <span className="text-lg sm:text-xl lg:text-2xl font-bold text-navy-deep">
