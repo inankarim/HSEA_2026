@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   MARKING_CATEGORIES,
   MARKING_CRITERIA,
+  assertSubmissionCanBeMarked,
   validateAndComputeMarking,
 } from "../src/config/markingCriteria.js";
 import {
@@ -104,6 +105,19 @@ describe("markingCriteria & validateAndComputeMarking", () => {
     assert.equal(result.isMarked, false);
     assert.equal(result.totalMarks, 0);
     assert.equal(result.criteriaScores[0].juryRemarks, "Needs review");
+  });
+
+  test("assertSubmissionCanBeMarked rejects DRAFT submissions and allows submitted statuses", () => {
+    assert.throws(
+      () => assertSubmissionCanBeMarked({ status: "DRAFT" }),
+      /has not been submitted yet/,
+    );
+    assert.doesNotThrow(() =>
+      assertSubmissionCanBeMarked({ status: "SUBMITTED" }),
+    );
+    assert.doesNotThrow(() =>
+      assertSubmissionCanBeMarked({ status: "UNDER_REVIEW" }),
+    );
   });
 });
 

@@ -16,6 +16,8 @@ import {
   exportExcel,
   detail,
   saveMarking,
+  addComment,
+  deleteComment,
   downloadZip,
   kpis,
   listUsersHandler,
@@ -125,6 +127,25 @@ const saveMarkingBodySchema = z
   })
   .strict();
 
+const commentParamSchema = z
+  .object({
+    applicationId: z
+      .string()
+      .refine(isValidApplicationIdFormat, "Invalid Application ID format."),
+    commentId: z.string().uuid("Invalid comment ID."),
+  })
+  .passthrough();
+
+const addCommentBodySchema = z
+  .object({
+    commentText: z
+      .string()
+      .trim()
+      .min(1, "Comment cannot be empty.")
+      .max(50, "Comment cannot exceed 50 characters."),
+  })
+  .strict();
+
 const listUsersQuerySchema = z
   .object({
     search: z.string().trim().max(200).optional(),
@@ -162,6 +183,21 @@ router.put(
   validate(applicationIdParamSchema, "params"),
   validate(saveMarkingBodySchema, "body"),
   saveMarking,
+);
+
+router.post(
+  "/submissions/:applicationId/comments",
+  requireAdmin,
+  validate(applicationIdParamSchema, "params"),
+  validate(addCommentBodySchema, "body"),
+  addComment,
+);
+
+router.delete(
+  "/submissions/:applicationId/comments/:commentId",
+  requireAdmin,
+  validate(commentParamSchema, "params"),
+  deleteComment,
 );
 
 router.get(

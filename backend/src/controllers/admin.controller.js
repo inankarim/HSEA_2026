@@ -13,6 +13,8 @@ import {
   listSubmissions,
   getSubmissionFull,
   saveSubmissionMarking,
+  addSubmissionComment,
+  deleteSubmissionComment,
   exportSubmissionsXlsx,
   streamApplicantZip,
   logAdminAction,
@@ -126,6 +128,24 @@ export const saveMarking = asyncHandler(async (req, res) => {
     req.admin.id,
   );
   return ok(res, { marking }, "Marking saved.");
+});
+
+export const addComment = asyncHandler(async (req, res) => {
+  const comment = await addSubmissionComment(
+    req.params.applicationId,
+    req.body.commentText,
+    req.admin.id,
+  );
+  return ok(res, { comment }, "Comment added.");
+});
+
+export const deleteComment = asyncHandler(async (req, res) => {
+  const result = await deleteSubmissionComment(
+    req.params.applicationId,
+    req.params.commentId,
+    req.admin.id,
+  );
+  return ok(res, result, "Comment deleted.");
 });
 
 export const downloadZip = asyncHandler(async (req, res) => {

@@ -90,7 +90,7 @@ function CategoryStatCard({
         {/* Submitted */}
         <button
           type="button"
-          onClick={() => onNavigate(stat.category, "ALL_SUBMITTED")}
+          onClick={() => onNavigate(stat.category, "SUBMITTED")}
           className="flex flex-col items-center rounded-lg bg-emerald-50 py-3 px-2 hover:bg-emerald-100/70 transition-colors"
         >
           <span className="text-2xl font-bold text-emerald-600">
@@ -218,11 +218,11 @@ export default function AdminMain() {
               <button
                 type="button"
                 onClick={() =>
-                  navigate("/123456789/admin/submissions?status=ALL_SUBMITTED")
+                  navigate("/123456789/admin/submissions?status=SUBMITTED")
                 }
                 className="rounded-lg border border-emerald-600/30 bg-emerald-50 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700 hover:bg-emerald-100"
               >
-                View All Submitted →
+                View Submitted →
               </button>
               <a
                 href={adminSubmissions.exportUrl()}

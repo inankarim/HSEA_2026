@@ -6,6 +6,7 @@ import {
   AdminApiError,
 } from "../../lib/adminApi";
 import MarkingExcelTable from "../../components/admin/MarkingExcelTable";
+import SubmissionCommentsPanel from "../../components/admin/SubmissionCommentsPanel";
 
 const REVIEW_STATUSES = ["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "FINALIST", "WINNER", "REJECTED"];
 
@@ -112,7 +113,13 @@ export default function AdminSubmissionDetail() {
   const { applicationId = "" } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "marking" ? "marking" : "details";
+  const tabParam = searchParams.get("tab");
+  const activeTab =
+    tabParam === "marking"
+      ? "marking"
+      : tabParam === "comments"
+        ? "comments"
+        : "details";
 
   const [data, setData] = useState<AdminSubmissionDetailType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,7 +159,14 @@ export default function AdminSubmissionDetail() {
     );
   }
 
-  const { submission: s, members, documents, memberDocuments, marking } = data;
+  const {
+    submission: s,
+    members,
+    documents,
+    memberDocuments,
+    marking,
+    comments,
+  } = data;
   const docByType: Record<string, any> = {};
   for (const d of documents) docByType[d.documentType] = d;
 
@@ -163,9 +177,9 @@ export default function AdminSubmissionDetail() {
     memberDocsByMember[d.memberId][d.documentType] = d;
   }
 
-  function setTab(tab: "details" | "marking") {
-    if (tab === "marking") {
-      setSearchParams({ tab: "marking" }, { replace: true });
+  function setTab(tab: "details" | "marking" | "comments") {
+    if (tab === "marking" || tab === "comments") {
+      setSearchParams({ tab }, { replace: true });
     } else {
       setSearchParams({}, { replace: true });
     }
@@ -239,12 +253,40 @@ export default function AdminSubmissionDetail() {
             <span
               className={[
                 "rounded-full px-2 py-0.5 text-[10px] font-bold",
-                marking?.isMarked
-                  ? "bg-emerald-100 text-emerald-700"
+                s.status === "DRAFT"
+                  ? "bg-amber-100 text-amber-700"
+                  : marking?.isMarked
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-gray-100 text-gray-500",
+              ].join(" ")}
+            >
+              {s.status === "DRAFT"
+                ? "Locked (Draft)"
+                : marking?.isMarked
+                  ? `${marking.totalMarks} / 100`
+                  : "Not Marked"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("comments")}
+            className={[
+              "inline-flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold uppercase tracking-wide transition-colors",
+              activeTab === "comments"
+                ? "border-navy-deep text-navy-deep"
+                : "border-transparent text-gray-500 hover:text-navy-deep",
+            ].join(" ")}
+          >
+            <span>Comment</span>
+            <span
+              className={[
+                "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                comments.length > 0
+                  ? "bg-blue-100 text-blue-700"
                   : "bg-gray-100 text-gray-500",
               ].join(" ")}
             >
-              {marking?.isMarked ? `${marking.totalMarks} / 100` : "Not Marked"}
+              {comments.length}
             </span>
           </button>
         </div>
@@ -254,11 +296,34 @@ export default function AdminSubmissionDetail() {
         {activeTab === "marking" ? (
           <MarkingExcelTable
             applicationId={applicationId}
+            submissionStatus={s.status}
             projectCategory={s.project_category}
             initialMarking={marking}
             onSaved={(updatedMarking) =>
               setData((prev) =>
                 prev ? { ...prev, marking: updatedMarking } : prev,
+              )
+            }
+          />
+        ) : activeTab === "comments" ? (
+          <SubmissionCommentsPanel
+            applicationId={applicationId}
+            comments={comments}
+            onAdded={(newComment) =>
+              setData((prev) =>
+                prev
+                  ? { ...prev, comments: [newComment, ...prev.comments] }
+                  : prev,
+              )
+            }
+            onDeleted={(deletedId) =>
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      comments: prev.comments.filter((c) => c.id !== deletedId),
+                    }
+                  : prev,
               )
             }
           />
@@ -411,6 +476,28 @@ export default function AdminSubmissionDetail() {
           Created: {new Date(s.created_at).toLocaleString()} · Updated: {new Date(s.updated_at).toLocaleString()} ·{" "}
           Submitted: {s.submitted_at ? new Date(s.submitted_at).toLocaleString() : "not yet (DRAFT)"}
         </section>
+
+        <SubmissionCommentsPanel
+          applicationId={applicationId}
+          comments={comments}
+          onAdded={(newComment) =>
+            setData((prev) =>
+              prev
+                ? { ...prev, comments: [newComment, ...prev.comments] }
+                : prev,
+            )
+          }
+          onDeleted={(deletedId) =>
+            setData((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    comments: prev.comments.filter((c) => c.id !== deletedId),
+                  }
+                : prev,
+            )
+          }
+        />
           </>
         )}
       </div>

@@ -105,6 +105,18 @@ export function isValidMarkingCategory(category) {
   );
 }
 
+export function assertSubmissionCanBeMarked(submission) {
+  if (!submission) {
+    throw new ApiError("Submission not found.", 404);
+  }
+  if (submission.status === "DRAFT") {
+    throw new ApiError(
+      "Cannot mark a submission that has not been submitted yet (DRAFT).",
+      409,
+    );
+  }
+}
+
 /**
  * Returns the category-specific marking criteria skeleton (with empty marks
  * and remarks) so the frontend always receives consistent rows.

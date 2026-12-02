@@ -13,6 +13,7 @@ import {
 
 interface Props {
   applicationId: string;
+  submissionStatus: string;
   projectCategory: string | null | undefined;
   initialMarking: AdminSubmissionMarking;
   onSaved: (updated: AdminSubmissionMarking) => void;
@@ -45,10 +46,12 @@ function toDrafts(entries: MarkingCriterionEntry[]): RowDraft[] {
 
 export default function MarkingExcelTable({
   applicationId,
+  submissionStatus,
   projectCategory,
   initialMarking,
   onSaved,
 }: Props) {
+  const isDraft = submissionStatus === "DRAFT";
   const validCategory = isAwardCategory(projectCategory) ? projectCategory : null;
   const categoryMeta = getCategoryMeta(validCategory);
 
@@ -103,6 +106,21 @@ export default function MarkingExcelTable({
     const baseline = toDrafts(initialMarking.criteriaScores);
     return JSON.stringify(drafts) !== JSON.stringify(baseline);
   }, [drafts, initialMarking]);
+
+  if (isDraft) {
+    return (
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-6">
+        <h2 className="text-sm font-bold uppercase tracking-wide text-amber-900">
+          Marking Locked — Not Yet Submitted
+        </h2>
+        <p className="mt-2 text-sm text-amber-800">
+          This application is still in <span className="font-bold">DRAFT</span> status
+          and has not been submitted by the applicant yet. Marking is only allowed once
+          the submission has been submitted.
+        </p>
+      </section>
+    );
+  }
 
   if (!validCategory || !categoryMeta) {
     return (

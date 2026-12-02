@@ -167,7 +167,10 @@ export function buildWorksheetXml(columns, rows) {
     for (const row of rows) {
       const val = row[cIdx];
       if (val !== null && val !== undefined) {
-        maxLen = Math.max(maxLen, String(val).length);
+        const lines = String(val).split(/\r?\n/);
+        for (const line of lines) {
+          maxLen = Math.max(maxLen, line.length);
+        }
       }
     }
     return Math.min(60, Math.max(12, maxLen + 4));

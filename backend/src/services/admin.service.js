@@ -11,6 +11,7 @@ import { env } from "../config/env.js";
 import { deleteImageUpload } from "./pictureUpload.service.js";
 import { DOCUMENT_TYPES } from "../config/documentType.js";
 import {
+  assertSubmissionCanBeMarked,
   buildDefaultMarkingEntries,
   validateAndComputeMarking,
 } from "../config/markingCriteria.js";
@@ -177,6 +178,11 @@ export async function listSubmissions({
         s.project_name, s.project_category, s.created_at, s.updated_at, s.submitted_at,
         COALESCE(sm.is_marked, FALSE) AS is_marked,
         CASE WHEN COALESCE(sm.is_marked, FALSE) THEN sm.total_marks::float8 ELSE NULL END AS total_marks,
+        (SELECT COUNT(*)::int FROM submission_comments sc
+          WHERE sc.application_id = s.application_id) AS comment_count,
+        (SELECT sc.comment_text FROM submission_comments sc
+          WHERE sc.application_id = s.application_id
+          ORDER BY sc.created_at DESC LIMIT 1) AS latest_comment,
         (SELECT COUNT(*)::int FROM submission_documents d
           WHERE d.application_id = s.application_id AND d.upload_status = 'UPLOADED') AS document_count,
         (SELECT COUNT(*)::int FROM submission_members m
@@ -241,6 +247,18 @@ function toAdminMarkingView(row, projectCategory, applicationId) {
   };
 }
 
+function toAdminCommentView(row) {
+  return {
+    id: row.id,
+    applicationId: row.application_id,
+    adminId: row.admin_id || null,
+    authorName: row.author_name || "Admin",
+    commentText: row.comment_text,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export async function getSubmissionFull(applicationId) {
   const subResult = await pool.query(
     "SELECT * FROM submissions WHERE application_id = $1",
@@ -251,27 +269,36 @@ export async function getSubmissionFull(applicationId) {
   }
   const submission = subResult.rows[0];
 
-  const [members, documents, memberDocs, markingResult] = await Promise.all([
-    pool.query(
-      "SELECT * FROM submission_members WHERE application_id = $1 ORDER BY is_team_leader DESC, display_order ASC",
-      [applicationId],
-    ),
-    pool.query(
-      "SELECT * FROM submission_documents WHERE application_id = $1 AND submission_member_id IS NULL",
-      [applicationId],
-    ),
-    pool.query(
-      "SELECT * FROM submission_documents WHERE application_id = $1 AND submission_member_id IS NOT NULL",
-      [applicationId],
-    ),
-    pool.query(
-      `SELECT sm.*, au.full_name AS marked_by_name
-         FROM submission_markings sm
-         LEFT JOIN admin_users au ON au.id = sm.marked_by
-        WHERE sm.application_id = $1`,
-      [applicationId],
-    ),
-  ]);
+  const [members, documents, memberDocs, markingResult, commentsResult] =
+    await Promise.all([
+      pool.query(
+        "SELECT * FROM submission_members WHERE application_id = $1 ORDER BY is_team_leader DESC, display_order ASC",
+        [applicationId],
+      ),
+      pool.query(
+        "SELECT * FROM submission_documents WHERE application_id = $1 AND submission_member_id IS NULL",
+        [applicationId],
+      ),
+      pool.query(
+        "SELECT * FROM submission_documents WHERE application_id = $1 AND submission_member_id IS NOT NULL",
+        [applicationId],
+      ),
+      pool.query(
+        `SELECT sm.*, au.full_name AS marked_by_name
+           FROM submission_markings sm
+           LEFT JOIN admin_users au ON au.id = sm.marked_by
+          WHERE sm.application_id = $1`,
+        [applicationId],
+      ),
+      pool.query(
+        `SELECT sc.*, au.full_name AS author_name
+           FROM submission_comments sc
+           LEFT JOIN admin_users au ON au.id = sc.admin_id
+          WHERE sc.application_id = $1
+          ORDER BY sc.created_at DESC`,
+        [applicationId],
+      ),
+    ]);
 
   return {
     submission,
@@ -283,18 +310,87 @@ export async function getSubmissionFull(applicationId) {
       submission.project_category,
       applicationId,
     ),
+    comments: commentsResult.rows.map(toAdminCommentView),
   };
+}
+
+export async function addSubmissionComment(applicationId, commentText, adminId) {
+  const trimmed = typeof commentText === "string" ? commentText.trim() : "";
+  if (!trimmed) {
+    throw new ApiError("Comment text is required.", 422);
+  }
+  if (trimmed.length > 50) {
+    throw new ApiError("Comment cannot exceed 50 characters.", 422);
+  }
+
+  const subCheck = await pool.query(
+    "SELECT application_id FROM submissions WHERE application_id = $1",
+    [applicationId],
+  );
+  if (subCheck.rowCount === 0) {
+    throw new ApiError("Submission not found.", 404);
+  }
+
+  const inserted = await pool.query(
+    `INSERT INTO submission_comments (application_id, admin_id, comment_text)
+     VALUES ($1, $2, $3)
+     RETURNING *`,
+    [applicationId, adminId, trimmed],
+  );
+
+  const adminRes = await pool.query(
+    "SELECT full_name FROM admin_users WHERE id = $1",
+    [adminId],
+  );
+
+  await logAdminAction(adminId, "ADD_COMMENT", applicationId);
+  logger.info("Admin added submission comment", {
+    adminId,
+    applicationId,
+    commentId: inserted.rows[0].id,
+  });
+
+  return toAdminCommentView({
+    ...inserted.rows[0],
+    author_name: adminRes.rows[0]?.full_name || "Admin",
+  });
+}
+
+export async function deleteSubmissionComment(applicationId, commentId, adminId) {
+  const result = await pool.query(
+    `DELETE FROM submission_comments
+      WHERE id = $1 AND application_id = $2
+      RETURNING id`,
+    [commentId, applicationId],
+  );
+  if (result.rowCount === 0) {
+    throw new ApiError("Comment not found.", 404);
+  }
+
+  await logAdminAction(adminId, "DELETE_COMMENT", {
+    applicationId,
+    targetType: "COMMENT",
+    targetId: commentId,
+  });
+  logger.info("Admin deleted submission comment", {
+    adminId,
+    applicationId,
+    commentId,
+  });
+
+  return { deletedId: commentId };
 }
 
 export async function saveSubmissionMarking(applicationId, entries, adminId) {
   const subResult = await pool.query(
-    "SELECT application_id, project_category FROM submissions WHERE application_id = $1",
+    "SELECT application_id, project_category, status FROM submissions WHERE application_id = $1",
     [applicationId],
   );
   if (subResult.rowCount === 0) {
     throw new ApiError("Submission not found.", 404);
   }
   const submission = subResult.rows[0];
+  assertSubmissionCanBeMarked(submission);
   const { criteriaScores, totalMarks, isMarked } = validateAndComputeMarking(
     submission.project_category,
     entries,
@@ -405,7 +501,19 @@ export async function exportSubmissionsXlsx({
           FROM submission_documents d
           WHERE d.application_id = s.application_id
             AND d.upload_status = 'UPLOADED'
-        ) AS total_uploaded_docs
+        ) AS total_uploaded_docs,
+        COALESCE(
+          (
+            SELECT STRING_AGG(
+              COALESCE(au.full_name, 'Admin') || ': ' || sc.comment_text,
+              ' | ' ORDER BY sc.created_at DESC
+            )
+            FROM submission_comments sc
+            LEFT JOIN admin_users au ON au.id = sc.admin_id
+            WHERE sc.application_id = s.application_id
+          ),
+          ''
+        ) AS comments_summary
       FROM submissions s
       LEFT JOIN submission_markings sm ON sm.application_id = s.application_id
       ${where}
@@ -422,8 +530,10 @@ export async function exportSubmissionsXlsx({
     "Already Marked",
     "Marks",
     "Submitted Doc",
+    "Google Drive URL",
     "Phone No",
     "Email",
+    "Comments",
   ];
 
   const rows = result.rows.map((r) => [
@@ -435,8 +545,10 @@ export async function exportSubmissionsXlsx({
     r.is_marked ? "Yes" : "No",
     r.is_marked && r.total_marks !== null ? Number(r.total_marks) : "",
     formatSubmittedDocsSummary(r),
+    r.google_drive_url || "",
     r.phone || "",
     r.email || "",
+    r.comments_summary || "",
   ]);
 
   const slug = category

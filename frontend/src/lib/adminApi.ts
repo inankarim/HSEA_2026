@@ -119,6 +119,8 @@ export interface AdminSubmissionRow {
   member_count: number;
   is_marked: boolean;
   total_marks: number | null;
+  comment_count: number;
+  latest_comment: string | null;
 }
 
 export interface AdminSubmissionListResult {
@@ -173,12 +175,23 @@ export interface AdminSubmissionMarking {
   updatedAt: string | null;
 }
 
+export interface AdminSubmissionComment {
+  id: string;
+  applicationId: string;
+  adminId: string | null;
+  authorName: string;
+  commentText: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AdminSubmissionDetail {
   submission: Record<string, any>; // raw DB row — see AdminSubmissionDetail.tsx for the fields we render
   members: AdminMember[];
   documents: AdminDocumentView[];
   memberDocuments: AdminDocumentView[];
   marking: AdminSubmissionMarking;
+  comments: AdminSubmissionComment[];
 }
 
 // --- api --------------------------------------------------------------
@@ -235,6 +248,16 @@ export const adminSubmissions = {
     request<{ marking: AdminSubmissionMarking }>(
       `/api/admin/submissions/${applicationId}/marking`,
       { method: "PUT", body: { entries } },
+    ),
+  addComment: (applicationId: string, commentText: string) =>
+    request<{ comment: AdminSubmissionComment }>(
+      `/api/admin/submissions/${applicationId}/comments`,
+      { method: "POST", body: { commentText } },
+    ),
+  deleteComment: (applicationId: string, commentId: string) =>
+    request<{ deletedId: string }>(
+      `/api/admin/submissions/${applicationId}/comments/${commentId}`,
+      { method: "DELETE" },
     ),
   downloadUrl: (applicationId: string) =>
     `${BASE_URL}/api/admin/submissions/${applicationId}/download`,

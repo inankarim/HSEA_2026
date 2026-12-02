@@ -10,7 +10,6 @@ import { AWARD_CATEGORIES } from "../../lib/markingCriteria";
 
 const STATUS_TABS = [
   { label: "All", value: "" },
-  { label: "All Submitted", value: "ALL_SUBMITTED" },
   { label: "Draft", value: "DRAFT" },
   { label: "Submitted", value: "SUBMITTED" },
   { label: "Under Review", value: "UNDER_REVIEW" },
@@ -285,6 +284,7 @@ export default function AdminPanel() {
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Marks</th>
+                <th className="px-4 py-3">Comments</th>
                 <th className="px-4 py-3">Docs</th>
                 <th className="px-4 py-3">Team</th>
                 <th className="px-4 py-3">Updated</th>
@@ -294,14 +294,14 @@ export default function AdminPanel() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={11} className="px-4 py-10 text-center text-gray-400">
                     Loading…
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={11}
                     className="px-4 py-10 text-center text-red-600 font-semibold"
                   >
                     {error}
@@ -309,7 +309,7 @@ export default function AdminPanel() {
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={11} className="px-4 py-10 text-center text-gray-400">
                     No submissions found.
                   </td>
                 </tr>
@@ -354,7 +354,11 @@ export default function AdminPanel() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      {row.is_marked ? (
+                      {row.status === "DRAFT" ? (
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-400">
+                          Not Submitted
+                        </span>
+                      ) : row.is_marked ? (
                         <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
                           {row.total_marks} / 100
                         </span>
@@ -362,6 +366,22 @@ export default function AdminPanel() {
                         <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">
                           Not Marked
                         </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 max-w-[200px]">
+                      {row.latest_comment ? (
+                        <div>
+                          <p className="text-xs font-medium text-navy-deep break-words">
+                            {row.latest_comment}
+                          </p>
+                          {row.comment_count > 1 && (
+                            <span className="mt-0.5 inline-block text-[10px] font-semibold text-blue-700">
+                              +{row.comment_count - 1} more
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-center text-navy-deep">
@@ -385,15 +405,27 @@ export default function AdminPanel() {
                         >
                           View
                         </button>
+                        {row.status !== "DRAFT" && (
+                          <button
+                            onClick={() =>
+                              navigate(
+                                `/123456789/admin/submissions/${row.application_id}?tab=marking`,
+                              )
+                            }
+                            className="text-xs font-bold uppercase tracking-wide text-emerald-700 hover:underline"
+                          >
+                            Marking
+                          </button>
+                        )}
                         <button
                           onClick={() =>
                             navigate(
-                              `/123456789/admin/submissions/${row.application_id}?tab=marking`,
+                              `/123456789/admin/submissions/${row.application_id}?tab=comments`,
                             )
                           }
-                          className="text-xs font-bold uppercase tracking-wide text-emerald-700 hover:underline"
+                          className="text-xs font-bold uppercase tracking-wide text-blue-700 hover:underline"
                         >
-                          Marking
+                          Comment
                         </button>
                         <a
                           href={adminSubmissions.downloadUrl(row.application_id)}
