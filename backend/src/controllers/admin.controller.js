@@ -12,6 +12,8 @@ import {
   changeAdminPassword,
   listSubmissions,
   getSubmissionFull,
+  saveSubmissionMarking,
+  exportSubmissionsXlsx,
   streamApplicantZip,
   logAdminAction,
   updateSubmissionStatus,
@@ -77,17 +79,34 @@ export const changePassword = asyncHandler(async (req, res) => {
 export const list = asyncHandler(async (req, res) => {
   // req.query has already been validated + coerced/clamped by
   // listSubmissionsQuerySchema (admin.routes.js) — page/pageSize are
-  // guaranteed integers within bounds, status/applicantType are already
-  // restricted to valid enum values.
-  const { status, search, applicantType, page, pageSize } = req.query;
+  // guaranteed integers within bounds, status/category/applicantType are
+  // already restricted to valid enum values.
+  const { status, category, search, applicantType, page, pageSize } = req.query;
   const result = await listSubmissions({
     status,
+    category,
     search,
     applicantType,
     page,
     pageSize,
   });
   return ok(res, result);
+});
+
+export const exportExcel = asyncHandler(async (req, res) => {
+  const { category, status, search } = req.query;
+  const { buffer, filename } = await exportSubmissionsXlsx({
+    category,
+    status,
+    search,
+    adminId: req.admin.id,
+  });
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.send(buffer);
 });
 
 export const detail = asyncHandler(async (req, res) => {
@@ -98,6 +117,15 @@ export const detail = asyncHandler(async (req, res) => {
     req.params.applicationId,
   );
   return ok(res, data);
+});
+
+export const saveMarking = asyncHandler(async (req, res) => {
+  const marking = await saveSubmissionMarking(
+    req.params.applicationId,
+    req.body.entries,
+    req.admin.id,
+  );
+  return ok(res, { marking }, "Marking saved.");
 });
 
 export const downloadZip = asyncHandler(async (req, res) => {

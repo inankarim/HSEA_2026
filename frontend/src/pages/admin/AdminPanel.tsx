@@ -1,10 +1,16 @@
 import { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { adminSubmissions, type AdminSubmissionRow, AdminApiError } from "../../lib/adminApi";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  adminSubmissions,
+  type AdminSubmissionRow,
+  AdminApiError,
+} from "../../lib/adminApi";
 import { useAdminAuth } from "../../context/AdminAuthContext";
+import { AWARD_CATEGORIES } from "../../lib/markingCriteria";
 
 const STATUS_TABS = [
   { label: "All", value: "" },
+  { label: "All Submitted", value: "ALL_SUBMITTED" },
   { label: "Draft", value: "DRAFT" },
   { label: "Submitted", value: "SUBMITTED" },
   { label: "Under Review", value: "UNDER_REVIEW" },
@@ -13,6 +19,14 @@ const STATUS_TABS = [
   { label: "Winner", value: "WINNER" },
   { label: "Rejected", value: "REJECTED" },
 ] as const;
+
+const CATEGORY_TABS = [
+  { label: "All Categories", value: "" },
+  ...AWARD_CATEGORIES.map((c) => ({
+    label: c.shortLabel,
+    value: c.value,
+  })),
+];
 
 const PAGE_SIZE = 25;
 
@@ -38,17 +52,33 @@ function statusBadgeClasses(status: string) {
 
 export default function AdminPanel() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { admin, logout } = useAdminAuth();
 
-  const [status, setStatus] = useState("");
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [status, setStatus] = useState(() => searchParams.get("status") ?? "");
+  const [category, setCategory] = useState(
+    () => searchParams.get("category") ?? "",
+  );
+  const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    () => searchParams.get("search") ?? "",
+  );
   const [page, setPage] = useState(1);
+  const [exportSubmittedOnly, setExportSubmittedOnly] = useState(false);
 
   const [rows, setRows] = useState<AdminSubmissionRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Sync filters to URL query params so navigating back preserves state.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (status) next.set("status", status);
+    if (category) next.set("category", category);
+    if (debouncedSearch) next.set("search", debouncedSearch);
+    setSearchParams(next, { replace: true });
+  }, [status, category, debouncedSearch, setSearchParams]);
 
   // Debounce search input so we don't fire a request per keystroke.
   useEffect(() => {
@@ -65,6 +95,7 @@ export default function AdminPanel() {
     try {
       const result = await adminSubmissions.list({
         status: status || undefined,
+        category: category || undefined,
         search: debouncedSearch || undefined,
         page,
         pageSize: PAGE_SIZE,
@@ -72,11 +103,15 @@ export default function AdminPanel() {
       setRows(result.rows);
       setTotal(result.total);
     } catch (err) {
-      setError(err instanceof AdminApiError ? err.message : "Failed to load submissions.");
+      setError(
+        err instanceof AdminApiError
+          ? err.message
+          : "Failed to load submissions.",
+      );
     } finally {
       setLoading(false);
     }
-  }, [status, debouncedSearch, page]);
+  }, [status, category, debouncedSearch, page]);
 
   useEffect(() => {
     load();
@@ -98,12 +133,32 @@ export default function AdminPanel() {
             onClick={() => navigate("/123456789/admin")}
             className="text-left"
           >
-            <p className="text-xs font-bold uppercase tracking-wide text-navy-deep/50">HSEA 2026</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-navy-deep/50">
+              HSEA 2026
+            </p>
             <h1 className="text-xl font-bold text-navy-deep hover:text-accent-cyan transition-colors">
               Admin Panel
             </h1>
           </button>
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate("/123456789/admin")}
+              className="text-xs font-bold uppercase tracking-wide text-navy-deep/60 hover:underline"
+            >
+              Dashboard
+            </button>
+            <button
+              onClick={() => navigate("/123456789/admin/users")}
+              className="text-xs font-bold uppercase tracking-wide text-navy-deep/60 hover:underline"
+            >
+              Users
+            </button>
+            <button
+              onClick={() => navigate("/123456789/admin/accounts")}
+              className="text-xs font-bold uppercase tracking-wide text-navy-deep/60 hover:underline"
+            >
+              Admin Accounts
+            </button>
             <p className="text-sm text-gray-500">{admin?.fullName}</p>
             <button
               onClick={handleLogout}
@@ -115,30 +170,61 @@ export default function AdminPanel() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8">
+      <div className="mx-auto max-w-7xl px-6 py-8 space-y-5">
         {/* Status tabs */}
-        <div className="flex flex-wrap gap-2">
-          {STATUS_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              onClick={() => {
-                setStatus(tab.value);
-                setPage(1);
-              }}
-              className={[
-                "rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors",
-                status === tab.value
-                  ? "bg-navy-deep text-white"
-                  : "bg-white text-navy-deep/70 border border-navy-deep/15 hover:border-navy-deep/40",
-              ].join(" ")}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-navy-deep/50">
+            Submission Status
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                onClick={() => {
+                  setStatus(tab.value);
+                  setPage(1);
+                }}
+                className={[
+                  "rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-wide transition-colors",
+                  status === tab.value
+                    ? "bg-navy-deep text-white"
+                    : "bg-white text-navy-deep/70 border border-navy-deep/15 hover:border-navy-deep/40",
+                ].join(" ")}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Search */}
-        <div className="mt-5">
+        {/* Category-wise choosing tabs */}
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-navy-deep/50">
+            Category
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {CATEGORY_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                onClick={() => {
+                  setCategory(tab.value);
+                  setPage(1);
+                }}
+                className={[
+                  "rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors",
+                  category === tab.value
+                    ? "bg-accent-cyan text-white"
+                    : "bg-white text-navy-deep/70 border border-navy-deep/15 hover:border-navy-deep/40",
+                ].join(" ")}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Search & Category-wise Excel Download bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4">
           <input
             type="text"
             placeholder="Search by Application ID, name, email, or project name…"
@@ -147,10 +233,49 @@ export default function AdminPanel() {
             onChange={(e) => setSearch(e.target.value)}
             className="w-full max-w-md rounded-lg border border-navy-deep/15 px-4 py-2.5 text-sm focus:border-accent-cyan focus:outline-none"
           />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="mr-2 inline-flex items-center gap-1.5 text-xs font-medium text-navy-deep/70 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={exportSubmittedOnly}
+                onChange={(e) => setExportSubmittedOnly(e.target.checked)}
+                className="rounded border-gray-300 text-navy-deep focus:ring-accent-cyan"
+              />
+              Submitted only
+            </label>
+
+            <a
+              href={adminSubmissions.exportUrl({
+                category: category || undefined,
+                status: exportSubmittedOnly
+                  ? "ALL_SUBMITTED"
+                  : status || undefined,
+                search: debouncedSearch || undefined,
+              })}
+              className="rounded-lg bg-navy-deep px-3.5 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-navy-deep/90"
+            >
+              ↓ Download Excel (Current View)
+            </a>
+
+            {AWARD_CATEGORIES.map((cat, idx) => (
+              <a
+                key={cat.value}
+                href={adminSubmissions.exportUrl({
+                  category: cat.value,
+                  status: exportSubmittedOnly ? "ALL_SUBMITTED" : undefined,
+                })}
+                title={`Download ${cat.value} Excel (.xlsx)`}
+                className="rounded-lg border border-navy-deep/20 bg-gray-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-navy-deep hover:border-navy-deep/40 hover:bg-gray-100"
+              >
+                ↓ Cat {idx + 1} (.xlsx)
+              </a>
+            ))}
+          </div>
         </div>
 
         {/* Table */}
-        <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-left text-xs font-bold uppercase tracking-wide text-navy-deep/50">
@@ -159,6 +284,7 @@ export default function AdminPanel() {
                 <th className="px-4 py-3">Project</th>
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Marks</th>
                 <th className="px-4 py-3">Docs</th>
                 <th className="px-4 py-3">Team</th>
                 <th className="px-4 py-3">Updated</th>
@@ -168,60 +294,112 @@ export default function AdminPanel() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={10} className="px-4 py-10 text-center text-gray-400">
                     Loading…
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-red-600 font-semibold">
+                  <td
+                    colSpan={10}
+                    className="px-4 py-10 text-center text-red-600 font-semibold"
+                  >
                     {error}
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={10} className="px-4 py-10 text-center text-gray-400">
                     No submissions found.
                   </td>
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={row.application_id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="px-4 py-3 font-mono text-xs text-navy-deep">{row.application_id}</td>
+                  <tr
+                    key={row.application_id}
+                    className="border-b border-gray-100 hover:bg-gray-50"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs text-navy-deep">
+                      {row.application_id}
+                    </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-navy-deep">{row.full_name || "—"}</p>
-                      <p className="text-xs text-gray-400">{row.email || "no email yet"}</p>
+                      <p className="font-medium text-navy-deep">
+                        {row.full_name || "—"}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        {row.email || "no email yet"}
+                      </p>
+                      {row.phone && (
+                        <p className="text-xs text-gray-400">{row.phone}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-navy-deep">{row.project_name || "—"}</p>
-                      <p className="text-xs text-gray-400">{row.project_category || ""}</p>
+                      <p className="text-xs text-gray-400">
+                        {row.project_category || ""}
+                      </p>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
-                      {row.applicant_type === "IAB_MEMBER" ? "IEB Member" : "Student"}
+                      {row.applicant_type === "IAB_MEMBER"
+                        ? "IEB Member"
+                        : "Student"}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${statusBadgeClasses(row.status)}`}>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${statusBadgeClasses(
+                          row.status,
+                        )}`}
+                      >
                         {row.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center text-navy-deep">{row.document_count}</td>
-                    <td className="px-4 py-3 text-center text-navy-deep">{row.member_count}</td>
+                    <td className="px-4 py-3">
+                      {row.is_marked ? (
+                        <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                          {row.total_marks} / 100
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">
+                          Not Marked
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center text-navy-deep">
+                      {row.document_count}
+                    </td>
+                    <td className="px-4 py-3 text-center text-navy-deep">
+                      {row.member_count}
+                    </td>
                     <td className="px-4 py-3 text-xs text-gray-400">
                       {new Date(row.updated_at).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <button
-                          onClick={() => navigate(`/123456789/admin/submissions/${row.application_id}`)}
+                          onClick={() =>
+                            navigate(
+                              `/123456789/admin/submissions/${row.application_id}`,
+                            )
+                          }
                           className="text-xs font-bold uppercase tracking-wide text-accent-cyan hover:underline"
                         >
                           View
                         </button>
-                        
-                         <a href={adminSubmissions.downloadUrl(row.application_id)}
+                        <button
+                          onClick={() =>
+                            navigate(
+                              `/123456789/admin/submissions/${row.application_id}?tab=marking`,
+                            )
+                          }
+                          className="text-xs font-bold uppercase tracking-wide text-emerald-700 hover:underline"
+                        >
+                          Marking
+                        </button>
+                        <a
+                          href={adminSubmissions.downloadUrl(row.application_id)}
                           className="text-xs font-bold uppercase tracking-wide text-navy-deep hover:underline"
                         >
-                          Download ZIP
+                          ZIP
                         </a>
                       </div>
                     </td>
@@ -236,7 +414,8 @@ export default function AdminPanel() {
         {!loading && !error && total > 0 && (
           <div className="mt-4 flex items-center justify-between text-sm text-gray-500">
             <p>
-              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+              Showing {(page - 1) * PAGE_SIZE + 1}–
+              {Math.min(page * PAGE_SIZE, total)} of {total}
             </p>
             <div className="flex gap-2">
               <button

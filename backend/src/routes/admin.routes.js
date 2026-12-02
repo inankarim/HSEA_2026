@@ -13,7 +13,9 @@ import {
   changePassword,
   updateStatus,
   list,
+  exportExcel,
   detail,
+  saveMarking,
   downloadZip,
   kpis,
   listUsersHandler,
@@ -23,6 +25,7 @@ import {
   listAdminsHandler,
   deleteAdminHandler,
 } from "../controllers/admin.controller.js";
+import { MARKING_CATEGORIES } from "../config/markingCriteria.js";
 
 import { isValidApplicationIdFormat } from "../utils/applicationId.js";
 
@@ -73,23 +76,52 @@ const changePasswordSchema = z
 // controller with no upper bound) — pageSize could be set arbitrarily high
 // to dump an entire table in one response. Coercing + clamping here fixes
 // both the missing validation and the unbounded page size in one place.
+const STATUS_VALUES = [
+  "ALL_SUBMITTED",
+  "DRAFT",
+  "SUBMITTED",
+  "UNDER_REVIEW",
+  "SHORTLISTED",
+  "FINALIST",
+  "WINNER",
+  "REJECTED",
+];
+
 const listSubmissionsQuerySchema = z
   .object({
-    status: z
-      .enum([
-        "DRAFT",
-        "SUBMITTED",
-        "UNDER_REVIEW",
-        "SHORTLISTED",
-        "FINALIST",
-        "WINNER",
-        "REJECTED",
-      ])
-      .optional(),
+    status: z.enum(STATUS_VALUES).optional(),
+    category: z.enum(MARKING_CATEGORIES).optional(),
     applicantType: z.enum(["IAB_MEMBER", "STUDENT"]).optional(),
     search: z.string().trim().max(200).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
+const exportSubmissionsQuerySchema = z
+  .object({
+    status: z.enum(STATUS_VALUES).optional(),
+    category: z.enum(MARKING_CATEGORIES).optional(),
+    search: z.string().trim().max(200).optional(),
+  })
+  .strict();
+
+const saveMarkingBodySchema = z
+  .object({
+    entries: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(100),
+            marks: z.union([z.number(), z.string(), z.null()]).optional(),
+            remarks1: z.string().max(2000).optional(),
+            remarks2: z.string().max(2000).optional(),
+            juryRemarks: z.string().max(2000).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20),
   })
   .strict();
 
@@ -111,10 +143,25 @@ router.get(
 );
 
 router.get(
+  "/submissions/export",
+  requireAdmin,
+  validate(exportSubmissionsQuerySchema, "query"),
+  exportExcel,
+);
+
+router.get(
   "/submissions/:applicationId",
   requireAdmin,
   validate(applicationIdParamSchema, "params"),
   detail,
+);
+
+router.put(
+  "/submissions/:applicationId/marking",
+  requireAdmin,
+  validate(applicationIdParamSchema, "params"),
+  validate(saveMarkingBodySchema, "body"),
+  saveMarking,
 );
 
 router.get(

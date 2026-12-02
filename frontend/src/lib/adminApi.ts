@@ -109,6 +109,7 @@ export interface AdminSubmissionRow {
   applicant_type: "IAB_MEMBER" | "STUDENT";
   full_name: string | null;
   email: string | null;
+  phone: string | null;
   project_name: string | null;
   project_category: string | null;
   created_at: string;
@@ -116,6 +117,8 @@ export interface AdminSubmissionRow {
   submitted_at: string | null;
   document_count: number;
   member_count: number;
+  is_marked: boolean;
+  total_marks: number | null;
 }
 
 export interface AdminSubmissionListResult {
@@ -152,11 +155,30 @@ export interface AdminMember {
   is_team_leader: boolean;
 }
 
+export interface MarkingCriterionEntry {
+  key: string;
+  marks: number | null;
+  remarks1: string;
+  remarks2: string;
+  juryRemarks: string;
+}
+
+export interface AdminSubmissionMarking {
+  applicationId: string;
+  projectCategory: string | null;
+  criteriaScores: MarkingCriterionEntry[];
+  totalMarks: number;
+  isMarked: boolean;
+  markedByName: string | null;
+  updatedAt: string | null;
+}
+
 export interface AdminSubmissionDetail {
-  submission: Record<string, any>; // raw DB row — see AdminSubmissionView.tsx for the fields we render
+  submission: Record<string, any>; // raw DB row — see AdminSubmissionDetail.tsx for the fields we render
   members: AdminMember[];
   documents: AdminDocumentView[];
   memberDocuments: AdminDocumentView[];
+  marking: AdminSubmissionMarking;
 }
 
 // --- api --------------------------------------------------------------
@@ -183,6 +205,7 @@ export const adminAuth = {
 export const adminSubmissions = {
   list: (params: {
     status?: string;
+    category?: string;
     search?: string;
     applicantType?: string;
     page?: number;
@@ -190,6 +213,7 @@ export const adminSubmissions = {
   }) => {
     const query = new URLSearchParams();
     if (params.status) query.set("status", params.status);
+    if (params.category) query.set("category", params.category);
     if (params.search) query.set("search", params.search);
     if (params.applicantType) query.set("applicantType", params.applicantType);
     if (params.page) query.set("page", String(params.page));
@@ -207,8 +231,21 @@ export const adminSubmissions = {
       `/api/admin/submissions/${applicationId}/status`,
       { method: "PUT", body: { status } },
     ),
+  saveMarking: (applicationId: string, entries: MarkingCriterionEntry[]) =>
+    request<{ marking: AdminSubmissionMarking }>(
+      `/api/admin/submissions/${applicationId}/marking`,
+      { method: "PUT", body: { entries } },
+    ),
   downloadUrl: (applicationId: string) =>
     `${BASE_URL}/api/admin/submissions/${applicationId}/download`,
+  exportUrl: (params: { category?: string; status?: string; search?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.category) query.set("category", params.category);
+    if (params.status) query.set("status", params.status);
+    if (params.search) query.set("search", params.search);
+    const qs = query.toString();
+    return `${BASE_URL}/api/admin/submissions/export${qs ? `?${qs}` : ""}`;
+  },
 };
 export interface CategoryStat {
   category: string;

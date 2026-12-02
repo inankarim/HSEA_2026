@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { adminKpis, type AdminKpis as AdminKpisType, type CategoryStat, AdminApiError } from "../../lib/adminApi";
+import {
+  adminKpis,
+  adminSubmissions,
+  type AdminKpis as AdminKpisType,
+  type CategoryStat,
+  AdminApiError,
+} from "../../lib/adminApi";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 
 function formatNumber(value: number | null): string {
@@ -26,41 +32,74 @@ const CAT_SHORT: Record<string, string> = {
   "Visionary Design": "Visionary Design",
 };
 
-function CategoryStatCard({ stat, loading }: { stat: CategoryStat; loading: boolean }) {
+function CategoryStatCard({
+  stat,
+  loading,
+  onNavigate,
+}: {
+  stat: CategoryStat;
+  loading: boolean;
+  onNavigate: (category: string, status?: string) => void;
+}) {
   const shortName = CAT_SHORT[stat.category] ?? stat.category;
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 flex flex-col gap-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-navy-deep/60 leading-tight">
-        {shortName}
-      </p>
+    <div className="rounded-xl border border-gray-200 bg-white p-5 flex flex-col gap-4 transition-shadow hover:shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onNavigate(stat.category)}
+          className="text-left text-xs font-bold uppercase tracking-wide text-navy-deep/70 leading-tight hover:text-accent-cyan transition-colors"
+        >
+          {shortName} →
+        </button>
+        <a
+          href={adminSubmissions.exportUrl({ category: stat.category })}
+          className="shrink-0 rounded-md border border-navy-deep/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-navy-deep hover:border-navy-deep/40 hover:bg-gray-50"
+          title={`Download ${stat.category} Excel (.xlsx)`}
+        >
+          ↓ Excel
+        </a>
+      </div>
       <div className="grid grid-cols-3 gap-3">
         {/* Total */}
-        <div className="flex flex-col items-center rounded-lg bg-gray-50 py-3 px-2">
+        <button
+          type="button"
+          onClick={() => onNavigate(stat.category)}
+          className="flex flex-col items-center rounded-lg bg-gray-50 py-3 px-2 hover:bg-gray-100 transition-colors"
+        >
           <span className="text-2xl font-bold text-navy-deep">
             {loading ? <span className="text-gray-300">…</span> : stat.total}
           </span>
           <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-navy-deep/40">
             Total
           </span>
-        </div>
+        </button>
         {/* In Progress */}
-        <div className="flex flex-col items-center rounded-lg bg-amber-50 py-3 px-2">
+        <button
+          type="button"
+          onClick={() => onNavigate(stat.category, "DRAFT")}
+          className="flex flex-col items-center rounded-lg bg-amber-50 py-3 px-2 hover:bg-amber-100/70 transition-colors"
+        >
           <span className="text-2xl font-bold text-amber-600">
             {loading ? <span className="text-amber-200">…</span> : stat.inProgress}
           </span>
           <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-amber-500/70">
             Ongoing
           </span>
-        </div>
+        </button>
         {/* Submitted */}
-        <div className="flex flex-col items-center rounded-lg bg-emerald-50 py-3 px-2">
+        <button
+          type="button"
+          onClick={() => onNavigate(stat.category, "ALL_SUBMITTED")}
+          className="flex flex-col items-center rounded-lg bg-emerald-50 py-3 px-2 hover:bg-emerald-100/70 transition-colors"
+        >
           <span className="text-2xl font-bold text-emerald-600">
             {loading ? <span className="text-emerald-200">…</span> : stat.submitted}
           </span>
           <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-500/70">
             Submitted
           </span>
-        </div>
+        </button>
       </div>
     </div>
   );
@@ -171,9 +210,28 @@ export default function AdminMain() {
 
         {/* Category-wise submission breakdown */}
         <div className="mt-10">
-          <p className="mb-3 text-xs font-bold uppercase tracking-wide text-navy-deep/50">
-            Submissions by Category
-          </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-navy-deep/50">
+              Submissions by Category (click a category or status to filter)
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  navigate("/123456789/admin/submissions?status=ALL_SUBMITTED")
+                }
+                className="rounded-lg border border-emerald-600/30 bg-emerald-50 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700 hover:bg-emerald-100"
+              >
+                View All Submitted →
+              </button>
+              <a
+                href={adminSubmissions.exportUrl()}
+                className="rounded-lg bg-navy-deep px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white hover:bg-navy-deep/90"
+              >
+                ↓ Download All (.xlsx)
+              </a>
+            </div>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {loading
               ? [
@@ -181,10 +239,25 @@ export default function AdminMain() {
                   { category: "Advanced Construction Technology & Circularity", total: 0, inProgress: 0, submitted: 0 },
                   { category: "Visionary Design", total: 0, inProgress: 0, submitted: 0 },
                 ].map((s) => (
-                  <CategoryStatCard key={s.category} stat={s} loading={true} />
+                  <CategoryStatCard
+                    key={s.category}
+                    stat={s}
+                    loading={true}
+                    onNavigate={() => {}}
+                  />
                 ))
               : (kpis?.categoryStats ?? []).map((s) => (
-                  <CategoryStatCard key={s.category} stat={s} loading={false} />
+                  <CategoryStatCard
+                    key={s.category}
+                    stat={s}
+                    loading={false}
+                    onNavigate={(cat, st) => {
+                      const q = new URLSearchParams();
+                      q.set("category", cat);
+                      if (st) q.set("status", st);
+                      navigate(`/123456789/admin/submissions?${q.toString()}`);
+                    }}
+                  />
                 ))}
           </div>
         </div>
