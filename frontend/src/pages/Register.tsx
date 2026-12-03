@@ -11,6 +11,7 @@ import { trackPixelEvent } from "../lib/pixel";
 import { trackGaEvent } from "../lib/ga";
 import { useAuth } from "../context/AuthContext";
 import type { ApplicantType } from "../types/Submission";
+import { SUBMISSIONS_CLOSED } from "../components/SubmissionClosedModal";
 import { NAME_PATTERN, NAME_TITLE, LIMITS, BD_PHONE_PATTERN, BD_PHONE_TITLE, BD_PHONE_PLACEHOLDER } from "../lib/validation";
 
 type FormState = {
@@ -50,7 +51,9 @@ export default function Register() {
   // is disabled — see Submissioninstructions.tsx). Falling back to
   // "/submit" keeps this page working the same way even if it's ever
   // linked to directly without that state.
-  const redirectTo = (location.state as { from?: string } | null)?.from || "/submit";
+  const redirectTo =
+    (location.state as { from?: string } | null)?.from ||
+    (SUBMISSIONS_CLOSED ? "/profile" : "/submit");
 
   const [form, setForm] = useState<FormState>(INITIAL);
   const [submitting, setSubmitting] = useState(false);

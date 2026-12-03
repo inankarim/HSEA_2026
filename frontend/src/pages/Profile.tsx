@@ -5,6 +5,10 @@ import { motion } from "framer-motion";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import FadeIn from "../components/FadeIn";
+import {
+  SUBMISSIONS_CLOSED,
+  SubmissionClosedModal,
+} from "../components/SubmissionClosedModal";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, profile, resolveMediaUrl, submissions } from "../lib/api";
 import type { Submission, SubmissionStatus } from "../types/Submission";
@@ -72,6 +76,7 @@ export default function Profile() {
   const navigate = useNavigate();
 
   const [signingOut, setSigningOut] = useState(false);
+  const [closedModalOpen, setClosedModalOpen] = useState(false);
 
   const [mySubmissions, setMySubmissions] = useState<Submission[]>([]);
   const [submissionsLoading, setSubmissionsLoading] = useState(true);
@@ -135,7 +140,7 @@ export default function Profile() {
   async function handleSignOut() {
     setSigningOut(true);
     await logout();
-    navigate("/submit");
+    navigate(SUBMISSIONS_CLOSED ? "/dashboard" : "/submit");
   }
 
   async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -334,7 +339,13 @@ export default function Profile() {
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
                         type="button"
-                        onClick={() => navigate(`/submission/${s.applicationId}`)}
+                        onClick={() => {
+                          if (SUBMISSIONS_CLOSED && s.status === "DRAFT") {
+                            setClosedModalOpen(true);
+                          } else {
+                            navigate(`/submission/${s.applicationId}`);
+                          }
+                        }}
                         className="rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors"
                         style={
                           s.status === "DRAFT"
@@ -370,12 +381,22 @@ export default function Profile() {
               whileTap={{ scale: 0.98 }}
               className="mt-4 inline-block"
             >
-              
-               <a href="/submit"
-                className="inline-flex rounded-lg bg-navy-deep px-6 py-2.5 text-sm font-bold uppercase tracking-wide text-white hover:bg-navy-deep/90"
-              >
-                Start New Submission
-              </a>
+              {SUBMISSIONS_CLOSED ? (
+                <button
+                  type="button"
+                  onClick={() => setClosedModalOpen(true)}
+                  className="inline-flex rounded-lg bg-navy-deep px-6 py-2.5 text-sm font-bold uppercase tracking-wide text-white hover:bg-navy-deep/90"
+                >
+                  Start New Submission
+                </button>
+              ) : (
+                <a
+                  href="/submit"
+                  className="inline-flex rounded-lg bg-navy-deep px-6 py-2.5 text-sm font-bold uppercase tracking-wide text-white hover:bg-navy-deep/90"
+                >
+                  Start New Submission
+                </a>
+              )}
             </motion.div>
           </div>
 
@@ -393,6 +414,10 @@ export default function Profile() {
       </FadeIn>
 
       <Footer />
+      <SubmissionClosedModal
+        open={closedModalOpen}
+        onClose={() => setClosedModalOpen(false)}
+      />
     </div>
   );
 }

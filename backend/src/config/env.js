@@ -139,6 +139,9 @@ export const env = {
   // Shared confirmation code required to delete a user or admin account
   // (admin.service.js assertValidDeleteCode). Was set in .env but never
   // read here, so every destructive admin action 500'd.
+  // Controls whether applicants can create/edit/finalize submissions.
+  // Default false while the submission window is closed.
+  SUBMISSIONS_OPEN: bool("SUBMISSIONS_OPEN", false),
   ADMIN_DELETE_CODE: optional("ADMIN_DELETE_CODE", null),
 };
 

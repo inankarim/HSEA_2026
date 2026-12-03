@@ -4,6 +4,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import FadeIn from "../components/FadeIn";
+import {
+  SUBMISSIONS_CLOSED,
+  SubmissionClosedNotice,
+} from "../components/SubmissionClosedModal";
 import SubmissionProgress from "../components/SubmissionProgress";
 import SaveStatus, { SaveProblemBanner, type SaveState } from "../components/SaveStatus";
 import VerificationBadge from "../components/Verificationbadge";
@@ -569,6 +573,18 @@ const completedSections = useMemo(() => {
             Back to instructions
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (SUBMISSIONS_CLOSED && submission.status === "DRAFT") {
+    return (
+      <div className="min-h-screen bg-white">
+        <div className="brand-surface">
+          <Header />
+        </div>
+        <SubmissionClosedNotice />
+        <Footer />
       </div>
     );
   }

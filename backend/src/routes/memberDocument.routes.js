@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { validate } from "../middleware/validation.middleware.js";
 import { optionalAuth } from "../middleware/auth.middleware.js";
+import { requireSubmissionsOpen } from "../middleware/submissionsOpen.middleware.js";
 import {
   documentUploadLimiter,
   documentDownloadLimiter,
@@ -41,6 +42,7 @@ router.get("/", optionalAuth, validate(paramsSchema, "params"), listMember);
 
 router.post(
   "/:documentType",
+  requireSubmissionsOpen,
   optionalAuth,
   documentUploadLimiter,
   validate(paramsSchema, "params"),
@@ -50,6 +52,7 @@ router.post(
 
 router.delete(
   "/:documentType",
+  requireSubmissionsOpen,
   optionalAuth,
   validate(paramsSchema, "params"),
   validate(documentTypeParamSchema, "params"),

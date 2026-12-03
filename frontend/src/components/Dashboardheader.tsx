@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, NavLink } from "react-router-dom";
 import logo from "../assets/logoHolcim.svg";
 import { useAuth } from "../context/AuthContext";
+import {
+  SUBMISSIONS_CLOSED,
+  SubmissionClosedModal,
+} from "./SubmissionClosedModal";
 
 /**
  * Header used only on the Dashboard page. Deliberately separate from the
@@ -105,6 +109,7 @@ export default function DashboardHeader() {
   const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
+  const [closedModalOpen, setClosedModalOpen] = useState(false);
 
   // Close the drawer on any route change.
   useEffect(() => {
@@ -121,6 +126,12 @@ export default function DashboardHeader() {
   }, [open]);
 
   function handleNavClick(e: React.MouseEvent, item: NavItem) {
+    if (SUBMISSIONS_CLOSED && item.to === "/submit") {
+      e.preventDefault();
+      setOpen(false);
+      setClosedModalOpen(true);
+      return;
+    }
     if (!item.scrollTo) return;
     e.preventDefault();
     if (location.pathname === item.to) {
@@ -298,6 +309,11 @@ export default function DashboardHeader() {
           </div>
         </div>
       </div>
+
+      <SubmissionClosedModal
+        open={closedModalOpen}
+        onClose={() => setClosedModalOpen(false)}
+      />
     </header>
   );
 }

@@ -3,6 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import FadeIn from "./FadeIn";
 import bgImage from "../assets/bg2.webp";
+import {
+  SUBMISSIONS_CLOSED,
+  SubmissionClosedModal,
+} from "./SubmissionClosedModal";
 
 // Single source of truth: the countdown and both date labels derive from this.
 // The +06:00 offset pins it to BD time regardless of the visitor's timezone.
@@ -39,6 +43,7 @@ function pad(n: number) {
 export default function KeyDates() {
   const navigate = useNavigate();
   const [time, setTime] = useState(getTimeLeft());
+  const [closedModalOpen, setClosedModalOpen] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setTime(getTimeLeft()), 1000);
@@ -117,13 +122,24 @@ export default function KeyDates() {
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            onClick={() => navigate("/submit")}
+            onClick={() => {
+              if (SUBMISSIONS_CLOSED) {
+                setClosedModalOpen(true);
+              } else {
+                navigate("/submit");
+              }
+            }}
             className="mt-6 lg:mt-8 w-full rounded-lg border border-accent-cyan bg-accent-cyan/10 py-3 sm:py-4 lg:py-4 text-sm lg:text-base font-bold uppercase tracking-wide text-accent-cyan hover:bg-accent-cyan hover:text-navy-deep transition-colors"
           >
             Submit Project
           </motion.button>
         </FadeIn>
       </div>
+
+      <SubmissionClosedModal
+        open={closedModalOpen}
+        onClose={() => setClosedModalOpen(false)}
+      />
     </section>
   );
 }

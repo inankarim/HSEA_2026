@@ -4,6 +4,10 @@ import { motion } from "framer-motion";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import FadeIn from "../components/FadeIn";
+import {
+  SUBMISSIONS_CLOSED,
+  SubmissionClosedNotice,
+} from "../components/SubmissionClosedModal";
 import { ApiError, submissions } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { trackPixelEvent } from "../lib/pixel";
@@ -126,6 +130,7 @@ export default function SubmissionInstructions() {
   }
 
   function handleStartClick() {
+    if (SUBMISSIONS_CLOSED) return;
     if (authLoading) return;
     if (isAuthenticated) {
       beginSubmission();
@@ -135,6 +140,18 @@ export default function SubmissionInstructions() {
       // (see Register.tsx, which reads location.state.from).
       navigate("/register", { state: { from: "/submit" } });
     }
+  }
+
+  if (SUBMISSIONS_CLOSED) {
+    return (
+      <div className="min-h-screen bg-white">
+        <div className="brand-surface">
+          <Header />
+        </div>
+        <SubmissionClosedNotice />
+        <Footer />
+      </div>
+    );
   }
 
   return (

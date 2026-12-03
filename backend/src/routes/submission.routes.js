@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { validate } from "../middleware/validation.middleware.js";
 import { requireAuth, optionalAuth } from "../middleware/auth.middleware.js";
+import { requireSubmissionsOpen } from "../middleware/submissionsOpen.middleware.js";
 import {
   startSubmissionLimiter,
   draftSaveLimiter,
@@ -34,6 +35,7 @@ const router = Router();
 // visitors to Register first), so no anonymous empty drafts get created.
 router.post(
   "/start",
+  requireSubmissionsOpen,
   requireAuth,
   startSubmissionLimiter,
   validate(guestStartSubmissionSchema),
@@ -56,6 +58,7 @@ router.get(
 
 router.put(
   "/:applicationId",
+  requireSubmissionsOpen,
   optionalAuth,
   draftSaveLimiter,
   validate(applicationIdParamSchema, "params"),
@@ -65,6 +68,7 @@ router.put(
 
 router.post(
   "/:applicationId/submit",
+  requireSubmissionsOpen,
   optionalAuth,
   finalSubmitLimiter,
   validate(applicationIdParamSchema, "params"),
@@ -80,6 +84,7 @@ router.get(
 
 router.post(
   "/:applicationId/members",
+  requireSubmissionsOpen,
   optionalAuth,
   draftSaveLimiter,
   validate(applicationIdParamSchema, "params"),
@@ -89,6 +94,7 @@ router.post(
 
 router.delete(
   "/:applicationId/members/:memberId",
+  requireSubmissionsOpen,
   optionalAuth,
   draftSaveLimiter,
   validate(memberIdParamSchema, "params"),

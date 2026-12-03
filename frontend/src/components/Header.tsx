@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, NavLink } from "react-router-dom";
 import logo from "../assets/logoHolcim.svg";
 import { useAuth } from "../context/AuthContext";
+import {
+  SUBMISSIONS_CLOSED,
+  SubmissionClosedModal,
+} from "./SubmissionClosedModal";
 
 /**
  * Site-wide header. Cream top bar, the HSEA 2026 logo, and a normal
@@ -121,6 +125,7 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
   const [awardsDesktopOpen, setAwardsDesktopOpen] = useState(false);
+  const [closedModalOpen, setClosedModalOpen] = useState(false);
 
   // Close the drawer on any route change.
   useEffect(() => {
@@ -237,22 +242,34 @@ export default function Header() {
 
         {/* Desktop account actions + premier Submission CTA */}
         <div className="hidden lg:flex items-center gap-3 xl:gap-4 flex-shrink-0">
-          <NavLink
-            to={submissionItem.to}
-            className={({ isActive }) =>
-              [
-                "group relative flex items-center gap-2 overflow-hidden rounded-lg px-5 py-2.5 text-sm font-bold uppercase tracking-wide transition-all duration-300",
-                "bg-gradient-to-r from-[#C86F3D] to-[#E08A52] text-white shadow-md shadow-[#C86F3D]/25",
-                "hover:shadow-lg hover:shadow-[#C86F3D]/35 hover:-translate-y-0.5",
-                isActive ? "ring-2 ring-[#C86F3D]/40 ring-offset-2 ring-offset-[#F8F5EE]" : "",
-              ].join(" ")
-            }
-          >
-            <span className="relative z-10">Submission</span>
-            <ArrowIcon className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-            {/* subtle shine sweep on hover */}
-            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-          </NavLink>
+          {SUBMISSIONS_CLOSED ? (
+            <button
+              type="button"
+              onClick={() => setClosedModalOpen(true)}
+              className="group relative flex items-center gap-2 overflow-hidden rounded-lg px-5 py-2.5 text-sm font-bold uppercase tracking-wide transition-all duration-300 bg-gradient-to-r from-[#C86F3D] to-[#E08A52] text-white shadow-md shadow-[#C86F3D]/25 hover:shadow-lg hover:shadow-[#C86F3D]/35 hover:-translate-y-0.5"
+            >
+              <span className="relative z-10">Submission</span>
+              <ArrowIcon className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+            </button>
+          ) : (
+            <NavLink
+              to={submissionItem.to}
+              className={({ isActive }) =>
+                [
+                  "group relative flex items-center gap-2 overflow-hidden rounded-lg px-5 py-2.5 text-sm font-bold uppercase tracking-wide transition-all duration-300",
+                  "bg-gradient-to-r from-[#C86F3D] to-[#E08A52] text-white shadow-md shadow-[#C86F3D]/25",
+                  "hover:shadow-lg hover:shadow-[#C86F3D]/35 hover:-translate-y-0.5",
+                  isActive ? "ring-2 ring-[#C86F3D]/40 ring-offset-2 ring-offset-[#F8F5EE]" : "",
+                ].join(" ")
+              }
+            >
+              <span className="relative z-10">Submission</span>
+              <ArrowIcon className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+              {/* subtle shine sweep on hover */}
+              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+            </NavLink>
+          )}
 
           {isAuthenticated ? (
             <button
@@ -398,14 +415,28 @@ export default function Header() {
 
           {/* Submission — premier CTA in the drawer too */}
           <div className="px-3 pt-2">
-            <NavLink
-              to={submissionItem.to}
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-lg bg-gradient-to-r from-[#C86F3D] to-[#E08A52] px-4 py-3.5 text-sm font-bold uppercase tracking-wide text-white shadow-md shadow-[#C86F3D]/30"
-            >
-              Submission
-              <ArrowIcon className="h-4 w-4" />
-            </NavLink>
+            {SUBMISSIONS_CLOSED ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setClosedModalOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-lg bg-gradient-to-r from-[#C86F3D] to-[#E08A52] px-4 py-3.5 text-sm font-bold uppercase tracking-wide text-white shadow-md shadow-[#C86F3D]/30"
+              >
+                Submission
+                <ArrowIcon className="h-4 w-4" />
+              </button>
+            ) : (
+              <NavLink
+                to={submissionItem.to}
+                onClick={() => setOpen(false)}
+                className="flex items-center justify-between rounded-lg bg-gradient-to-r from-[#C86F3D] to-[#E08A52] px-4 py-3.5 text-sm font-bold uppercase tracking-wide text-white shadow-md shadow-[#C86F3D]/30"
+              >
+                Submission
+                <ArrowIcon className="h-4 w-4" />
+              </NavLink>
+            )}
           </div>
 
           {/* Account actions */}
@@ -447,6 +478,11 @@ export default function Header() {
           </div>
         </div>
       </div>
+
+      <SubmissionClosedModal
+        open={closedModalOpen}
+        onClose={() => setClosedModalOpen(false)}
+      />
     </header>
   );
 }

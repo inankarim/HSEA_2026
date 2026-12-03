@@ -9,6 +9,7 @@ import PasswordInput from "../components/PasswordInput";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { auth } from "../lib/api";
+import { SUBMISSIONS_CLOSED } from "../components/SubmissionClosedModal";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -21,7 +22,9 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
 
-  const redirectTo = (location.state as { from?: string } | null)?.from || "/submit";
+  const redirectTo =
+    (location.state as { from?: string } | null)?.from ||
+    (SUBMISSIONS_CLOSED ? "/profile" : "/submit");
   const sessionExpired = (location.state as { reason?: string } | null)?.reason === "expired";
 
   async function handleSubmit(e: React.FormEvent) {
