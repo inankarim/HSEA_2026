@@ -4,10 +4,10 @@ import { fail } from "../utils/apiResponse.js";
 // No app code ever reads req.headers.host/req.hostname to build a URL,
 // redirect, or link — but that alone isn't a control, it just means
 // nothing is currently exploitable through it. This middleware is the
-// actual control: reject any request whose Host header isn't one of
-// env.ALLOWED_HOSTS before anything else runs, so an attacker-supplied
-// Host value never reaches routing, logging, or any future code that
-// might use it (VAPT: Host header injection).
+// actual control: reject any request whose Host / X-Forwarded-Host header
+// isn't one of env.ALLOWED_HOSTS before anything else runs, so an
+// attacker-supplied Host value never reaches routing, logging, or any
+// future code that might use it (VAPT: Host header injection).
 //
 // Exempts /health and /metrics — internal monitoring hits these directly
 // on the Node port, bypassing the reverse proxy entirely, so their Host
@@ -15,34 +15,55 @@ import { fail } from "../utils/apiResponse.js";
 // public domain.
 const EXEMPT_PATHS = new Set(["/health", "/health/ready", "/metrics"]);
 
+// Strict hostname label characters (letters, digits, hyphens, dots) — rejects
+// whitespace, "@", "/", "?", "#", or control characters in Host headers.
+const PLAIN_HOSTNAME_RE = /^[a-z0-9.-]+$/i;
+const IPV6_LITERAL_RE = /^\[[0-9a-f:]+\]$/i;
+
+function isValidPort(portStr) {
+  if (!/^\d{1,5}$/.test(portStr)) return false;
+  const port = Number(portStr);
+  return port >= 1 && port <= 65535;
+}
+
 /**
- * Safely extract the bare hostname from a Host header value.
+ * Safely extract and strictly validate the bare hostname from a Host /
+ * X-Forwarded-Host header value (`host` or `host:port`).
  *
- * RFC 7230 §5.4 — the Host header is "host [ ":" port ]".
- * We must handle three forms:
- *   example.com          → example.com
- *   example.com:443      → example.com
- *   [::1]:4000           → [::1]   (IPv6 literal — always bracketed)
- *
- * Using a simple split(":")[0] is WRONG for IPv6:
- *   "[::1]:4000".split(":")[0] === "["   (strips nothing useful)
- * and also wrong for a plain port-less IPv6 bracket.
+ * Rejects:
+ *   - `@` userinfo injection (e.g. `allowed.com:@evil.com`, `allowed.com:443@evil.com`)
+ *   - non-numeric or out-of-range ports (e.g. `allowed.com:evil`)
+ *   - trailing garbage after IPv6 brackets (e.g. `[::1]garbage`)
  */
-function extractHostname(rawHost) {
-  if (!rawHost) return null;
+export function extractHostname(rawHost) {
+  if (typeof rawHost !== "string") return null;
+  const trimmed = rawHost.trim();
+  if (!trimmed) return null;
 
   // IPv6 literal: starts with '[', ends with ']' or ']:port'
-  if (rawHost.startsWith("[")) {
-    const bracketClose = rawHost.indexOf("]");
-    if (bracketClose === -1) return null; // malformed
-    return rawHost.slice(0, bracketClose + 1).toLowerCase(); // keep brackets
+  if (trimmed.startsWith("[")) {
+    const bracketClose = trimmed.indexOf("]");
+    if (bracketClose === -1) return null;
+    const hostPart = trimmed.slice(0, bracketClose + 1);
+    const rest = trimmed.slice(bracketClose + 1);
+    if (!IPV6_LITERAL_RE.test(hostPart)) return null;
+    if (rest !== "") {
+      if (!rest.startsWith(":") || !isValidPort(rest.slice(1))) return null;
+    }
+    return hostPart.toLowerCase();
   }
 
-  // Plain hostname/IPv4, optionally followed by :port
-  const colonIdx = rawHost.indexOf(":");
-  return colonIdx === -1
-    ? rawHost.toLowerCase()
-    : rawHost.slice(0, colonIdx).toLowerCase();
+  // Plain hostname/IPv4, optionally followed by :port (at most one colon)
+  const colonIdx = trimmed.indexOf(":");
+  if (colonIdx === -1) {
+    return PLAIN_HOSTNAME_RE.test(trimmed) ? trimmed.toLowerCase() : null;
+  }
+
+  const hostPart = trimmed.slice(0, colonIdx);
+  const portPart = trimmed.slice(colonIdx + 1);
+  if (!hostPart || !PLAIN_HOSTNAME_RE.test(hostPart)) return null;
+  if (!isValidPort(portPart)) return null;
+  return hostPart.toLowerCase();
 }
 
 export function hostValidation(req, res, next) {
@@ -54,30 +75,42 @@ export function hostValidation(req, res, next) {
   }
 
   // --- Reverse-proxy path ---
-  // When nginx sits in front of Node it sets X-Forwarded-Host to the original
-  // public domain (e.g. structuralexcellenceawardbd.com) and the internal
-  // Host header becomes the upstream address (e.g. localhost:4000).
-  // In that case validate X-Forwarded-Host against the whitelist and use it
-  // as the canonical hostname — the internal Host is irrelevant and must NOT
-  // be used for security decisions.
+  // Behind Apache mod_proxy ([P,L]) or Nginx, X-Forwarded-Host may be set
+  // (or appended as "client-sent, proxy-appended"). Every comma-separated
+  // entry must be valid and in env.ALLOWED_HOSTS — checking only [0] would
+  // allow an attacker to bypass validation by sending:
+  //   Host: evil.com
+  //   X-Forwarded-Host: <allowed-domain>
+  // which Apache turns into "X-Forwarded-Host: <allowed-domain>, evil.com".
   const xfh = req.headers["x-forwarded-host"];
-  if (xfh) {
-    const firstXfh = xfh.split(",")[0].trim();
-    const xfhHostname = extractHostname(firstXfh);
-    if (!xfhHostname || !env.ALLOWED_HOSTS.includes(xfhHostname)) {
-      return fail(
-        res,
-        "Request rejected: unrecognized X-Forwarded-Host header.",
-        400,
-      );
+  if (xfh !== undefined) {
+    const rawValues = Array.isArray(xfh) ? xfh.join(",") : String(xfh);
+    const entries = rawValues
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (entries.length === 0) {
+      return fail(res, "Request rejected: malformed X-Forwarded-Host header.", 400);
     }
-    // X-Forwarded-Host is valid — expose it and skip the internal Host check.
-    req.validatedHostname = xfhHostname;
+
+    const parsedHosts = [];
+    for (const entry of entries) {
+      const h = extractHostname(entry);
+      if (!h || !env.ALLOWED_HOSTS.includes(h)) {
+        return fail(
+          res,
+          "Request rejected: unrecognized X-Forwarded-Host header.",
+          400,
+        );
+      }
+      parsedHosts.push(h);
+    }
+
+    req.validatedHostname = parsedHosts[parsedHosts.length - 1];
     return next();
   }
 
   // --- Direct connection path (no proxy) ---
-  // No X-Forwarded-Host present: validate the Host header itself.
   const hostname = extractHostname(rawHost);
   if (!hostname) {
     return fail(res, "Request rejected: malformed Host header.", 400);

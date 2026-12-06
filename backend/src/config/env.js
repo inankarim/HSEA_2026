@@ -50,17 +50,19 @@ const corsOrigins = optional("CORS_ORIGIN", "http://localhost:5173")
 // this app"), with an explicit ALLOWED_HOSTS override available if they
 // ever need to diverge from that.
 const allowedHostsOverride = optional("ALLOWED_HOSTS", null);
-const ALLOWED_HOSTS = allowedHostsOverride
-  ? allowedHostsOverride.split(",").map((h) => h.trim()).filter(Boolean)
-  : corsOrigins
-      .map((o) => {
-        try {
-          return new URL(o).hostname;
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean);
+const ALLOWED_HOSTS = (
+  allowedHostsOverride
+    ? allowedHostsOverride.split(",").map((h) => h.trim()).filter(Boolean)
+    : corsOrigins
+        .map((o) => {
+          try {
+            return new URL(o).hostname;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+).map((h) => h.toLowerCase());
 
 // Default keeps local dev working with zero config, but production
 // deployments MUST set STORAGE_ROOT explicitly to a path OUTSIDE the web

@@ -117,7 +117,21 @@ export async function logoutAdmin(adminId) {
     [adminId],
   );
 }
-function buildSubmissionFilterClause({ status, category, search, applicantType }) {
+// EXISTS subqueries (not the list query's LEFT JOIN) so the same WHERE
+// clause also works in the plain COUNT(*) query, which has no joins.
+const MARKED_SQL = `EXISTS (SELECT 1 FROM submission_markings smf
+  WHERE smf.application_id = s.application_id AND smf.is_marked)`;
+const COMMENTED_SQL = `EXISTS (SELECT 1 FROM submission_comments scf
+  WHERE scf.application_id = s.application_id)`;
+
+export function buildSubmissionFilterClause({
+  status,
+  category,
+  search,
+  applicantType,
+  marking,
+  comments,
+}) {
   const conditions = [];
   const values = [];
   let i = 1;
@@ -136,6 +150,10 @@ function buildSubmissionFilterClause({ status, category, search, applicantType }
     conditions.push(`s.applicant_type = $${i++}`);
     values.push(applicantType);
   }
+  if (marking === "MARKED") conditions.push(MARKED_SQL);
+  else if (marking === "NOT_MARKED") conditions.push(`NOT ${MARKED_SQL}`);
+  if (comments === "COMMENTED") conditions.push(COMMENTED_SQL);
+  else if (comments === "NOT_COMMENTED") conditions.push(`NOT ${COMMENTED_SQL}`);
   if (search) {
     conditions.push(
       `(s.application_id ILIKE $${i} OR s.full_name ILIKE $${i} OR s.email ILIKE $${i} OR s.project_name ILIKE $${i})`,
@@ -156,6 +174,8 @@ export async function listSubmissions({
   category,
   search,
   applicantType,
+  marking,
+  comments,
   page = 1,
   pageSize = 25,
 }) {
@@ -164,6 +184,8 @@ export async function listSubmissions({
     category,
     search,
     applicantType,
+    marking,
+    comments,
   });
   let i = nextParamIndex;
   const limitParam = i++;
@@ -466,12 +488,16 @@ export async function exportSubmissionsXlsx({
   category,
   status,
   search,
+  marking,
+  comments,
   adminId,
 }) {
   const { where, values } = buildSubmissionFilterClause({
     status,
     category,
     search,
+    marking,
+    comments,
   });
 
   const result = await pool.query(
@@ -554,7 +580,13 @@ export async function exportSubmissionsXlsx({
   const slug = category
     ? category.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "")
     : "All_Categories";
-  const filename = `HSEA2026_${slug}_Submissions.xlsx`;
+  const filterTags = [
+    marking === "MARKED" && "Marked",
+    marking === "NOT_MARKED" && "Not_Marked",
+    comments === "COMMENTED" && "Commented",
+    comments === "NOT_COMMENTED" && "Not_Commented",
+  ].filter(Boolean);
+  const filename = `HSEA2026_${slug}${filterTags.map((t) => `_${t}`).join("")}_Submissions.xlsx`;
 
   const buffer = await generateXlsxBuffer({
     sheetName: category || "All Submissions",
@@ -570,6 +602,8 @@ export async function exportSubmissionsXlsx({
     adminId,
     category: category || "ALL",
     status: status || "ALL",
+    marking: marking || "ALL",
+    comments: comments || "ALL",
     count: rows.length,
   });
 

@@ -83,12 +83,15 @@ export const list = asyncHandler(async (req, res) => {
   // listSubmissionsQuerySchema (admin.routes.js) — page/pageSize are
   // guaranteed integers within bounds, status/category/applicantType are
   // already restricted to valid enum values.
-  const { status, category, search, applicantType, page, pageSize } = req.query;
+  const { status, category, search, applicantType, marking, comments, page, pageSize } =
+    req.query;
   const result = await listSubmissions({
     status,
     category,
     search,
     applicantType,
+    marking,
+    comments,
     page,
     pageSize,
   });
@@ -96,11 +99,13 @@ export const list = asyncHandler(async (req, res) => {
 });
 
 export const exportExcel = asyncHandler(async (req, res) => {
-  const { category, status, search } = req.query;
+  const { category, status, search, marking, comments } = req.query;
   const { buffer, filename } = await exportSubmissionsXlsx({
     category,
     status,
     search,
+    marking,
+    comments,
     adminId: req.admin.id,
   });
   res.setHeader(

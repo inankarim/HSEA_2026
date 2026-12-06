@@ -14,6 +14,20 @@ upstream hsea_backend {
     keepalive 64;
 }
 
+# Catch-all default servers drop any request with an unrecognized Host header
+# (prevents Host Header Injection on both port 80 and port 443).
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl http2 default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
 server {
     listen 443 ssl http2;
     server_name api.hsea2026.example.com;
@@ -34,7 +48,8 @@ server {
         proxy_pass http://hsea_backend;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
-        proxy_set_header Host $host;
+        proxy_set_header Host $server_name;
+        proxy_set_header X-Forwarded-Host "";
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -44,5 +59,7 @@ server {
 server {
     listen 80;
     server_name api.hsea2026.example.com;
-    return 301 https://$host$request_uri;
+    # Always redirect to the canonical $server_name (never $host) so an
+    # injected Host header can never appear in the Location response header.
+    return 301 https://$server_name$request_uri;
 }

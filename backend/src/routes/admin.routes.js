@@ -89,10 +89,15 @@ const STATUS_VALUES = [
   "REJECTED",
 ];
 
+const MARKING_FILTER_VALUES = ["MARKED", "NOT_MARKED"];
+const COMMENT_FILTER_VALUES = ["COMMENTED", "NOT_COMMENTED"];
+
 const listSubmissionsQuerySchema = z
   .object({
     status: z.enum(STATUS_VALUES).optional(),
     category: z.enum(MARKING_CATEGORIES).optional(),
+    marking: z.enum(MARKING_FILTER_VALUES).optional(),
+    comments: z.enum(COMMENT_FILTER_VALUES).optional(),
     applicantType: z.enum(["IAB_MEMBER", "STUDENT"]).optional(),
     search: z.string().trim().max(200).optional(),
     page: z.coerce.number().int().min(1).default(1),
@@ -104,6 +109,8 @@ const exportSubmissionsQuerySchema = z
   .object({
     status: z.enum(STATUS_VALUES).optional(),
     category: z.enum(MARKING_CATEGORIES).optional(),
+    marking: z.enum(MARKING_FILTER_VALUES).optional(),
+    comments: z.enum(COMMENT_FILTER_VALUES).optional(),
     search: z.string().trim().max(200).optional(),
   })
   .strict();

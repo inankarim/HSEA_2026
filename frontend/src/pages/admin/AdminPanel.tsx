@@ -27,6 +27,18 @@ const CATEGORY_TABS = [
   })),
 ];
 
+const MARKING_TABS = [
+  { label: "All", value: "" },
+  { label: "Marked", value: "MARKED" },
+  { label: "Not Marked", value: "NOT_MARKED" },
+] as const;
+
+const COMMENT_TABS = [
+  { label: "All", value: "" },
+  { label: "Commented", value: "COMMENTED" },
+  { label: "Not Commented", value: "NOT_COMMENTED" },
+] as const;
+
 const PAGE_SIZE = 25;
 
 function statusBadgeClasses(status: string) {
@@ -58,6 +70,12 @@ export default function AdminPanel() {
   const [category, setCategory] = useState(
     () => searchParams.get("category") ?? "",
   );
+  const [marking, setMarking] = useState(
+    () => searchParams.get("marking") ?? "",
+  );
+  const [comments, setComments] = useState(
+    () => searchParams.get("comments") ?? "",
+  );
   const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(
     () => searchParams.get("search") ?? "",
@@ -75,9 +93,11 @@ export default function AdminPanel() {
     const next = new URLSearchParams();
     if (status) next.set("status", status);
     if (category) next.set("category", category);
+    if (marking) next.set("marking", marking);
+    if (comments) next.set("comments", comments);
     if (debouncedSearch) next.set("search", debouncedSearch);
     setSearchParams(next, { replace: true });
-  }, [status, category, debouncedSearch, setSearchParams]);
+  }, [status, category, marking, comments, debouncedSearch, setSearchParams]);
 
   // Debounce search input so we don't fire a request per keystroke.
   useEffect(() => {
@@ -95,6 +115,8 @@ export default function AdminPanel() {
       const result = await adminSubmissions.list({
         status: status || undefined,
         category: category || undefined,
+        marking: marking || undefined,
+        comments: comments || undefined,
         search: debouncedSearch || undefined,
         page,
         pageSize: PAGE_SIZE,
@@ -110,7 +132,7 @@ export default function AdminPanel() {
     } finally {
       setLoading(false);
     }
-  }, [status, category, debouncedSearch, page]);
+  }, [status, category, marking, comments, debouncedSearch, page]);
 
   useEffect(() => {
     load();
@@ -222,6 +244,39 @@ export default function AdminPanel() {
           </div>
         </div>
 
+        {/* Marking & comment filters */}
+        <div className="flex flex-wrap gap-x-10 gap-y-5">
+          {[
+            { title: "Marking", tabs: MARKING_TABS, value: marking, set: setMarking },
+            { title: "Comments", tabs: COMMENT_TABS, value: comments, set: setComments },
+          ].map((group) => (
+            <div key={group.title}>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-navy-deep/50">
+                {group.title}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {group.tabs.map((tab) => (
+                  <button
+                    key={tab.value}
+                    onClick={() => {
+                      group.set(tab.value);
+                      setPage(1);
+                    }}
+                    className={[
+                      "rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-wide transition-colors",
+                      group.value === tab.value
+                        ? "bg-navy-deep text-white"
+                        : "bg-white text-navy-deep/70 border border-navy-deep/15 hover:border-navy-deep/40",
+                    ].join(" ")}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Search & Category-wise Excel Download bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4">
           <input
@@ -250,6 +305,8 @@ export default function AdminPanel() {
                 status: exportSubmittedOnly
                   ? "ALL_SUBMITTED"
                   : status || undefined,
+                marking: marking || undefined,
+                comments: comments || undefined,
                 search: debouncedSearch || undefined,
               })}
               className="rounded-lg bg-navy-deep px-3.5 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-navy-deep/90"
@@ -263,6 +320,8 @@ export default function AdminPanel() {
                 href={adminSubmissions.exportUrl({
                   category: cat.value,
                   status: exportSubmittedOnly ? "ALL_SUBMITTED" : undefined,
+                  marking: marking || undefined,
+                  comments: comments || undefined,
                 })}
                 title={`Download ${cat.value} Excel (.xlsx)`}
                 className="rounded-lg border border-navy-deep/20 bg-gray-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-navy-deep hover:border-navy-deep/40 hover:bg-gray-100"

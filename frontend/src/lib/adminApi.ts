@@ -221,6 +221,8 @@ export const adminSubmissions = {
     category?: string;
     search?: string;
     applicantType?: string;
+    marking?: string;
+    comments?: string;
     page?: number;
     pageSize?: number;
   }) => {
@@ -229,6 +231,8 @@ export const adminSubmissions = {
     if (params.category) query.set("category", params.category);
     if (params.search) query.set("search", params.search);
     if (params.applicantType) query.set("applicantType", params.applicantType);
+    if (params.marking) query.set("marking", params.marking);
+    if (params.comments) query.set("comments", params.comments);
     if (params.page) query.set("page", String(params.page));
     if (params.pageSize) query.set("pageSize", String(params.pageSize));
     const qs = query.toString();
@@ -261,11 +265,21 @@ export const adminSubmissions = {
     ),
   downloadUrl: (applicationId: string) =>
     `${BASE_URL}/api/admin/submissions/${applicationId}/download`,
-  exportUrl: (params: { category?: string; status?: string; search?: string } = {}) => {
+  exportUrl: (
+    params: {
+      category?: string;
+      status?: string;
+      search?: string;
+      marking?: string;
+      comments?: string;
+    } = {},
+  ) => {
     const query = new URLSearchParams();
     if (params.category) query.set("category", params.category);
     if (params.status) query.set("status", params.status);
     if (params.search) query.set("search", params.search);
+    if (params.marking) query.set("marking", params.marking);
+    if (params.comments) query.set("comments", params.comments);
     const qs = query.toString();
     return `${BASE_URL}/api/admin/submissions/export${qs ? `?${qs}` : ""}`;
   },
